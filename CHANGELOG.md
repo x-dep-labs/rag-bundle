@@ -2,7 +2,7 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [Semantic Versioning](https://semver.org/lang/ru/). Что входит в публичный контракт и как обновляться — [UPGRADE.md](UPGRADE.md).
 
-## [2.0.0] — не выпущена
+## [2.0.0] — 2026-12-01
 
 Первая публичная версия пакета `x-dep/rag-bundle`: база знаний для ассистента [`x-dep/ai-bundle`](https://github.com/x-dep-labs/ai-bundle). Требует `x-dep/ai-bundle` ^2.0.
 
