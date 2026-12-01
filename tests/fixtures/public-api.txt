@@ -1,0 +1,15 @@
+# Публичный контракт x-dep/rag-bundle: типы, на которые опирается проект. Всё остальное внутреннее
+# и меняется без смены старшей цифры версии. Сигнатуры перечисленных типов — в contract.txt.
+# Принципы 5 и 6: docs/bundle-development.md в x-dep/ai-bundle.
+
+XDep\RagBundle\XDepRagBundle
+XDep\RagBundle\Attribute\Field
+XDep\RagBundle\Attribute\Knowledge
+XDep\RagBundle\Attribute\Personal
+XDep\RagBundle\Index\Index
+XDep\RagBundle\Search\Hit
+XDep\RagBundle\Search\Search
+XDep\RagBundle\Source\KnowledgeSource
+XDep\RagBundle\Source\Record
+XDep\RagBundle\Source\WatchesEntities
+XDep\RagBundle\Text\WordForms

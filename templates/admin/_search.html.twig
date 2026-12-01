@@ -1,0 +1,59 @@
+<section class="xa-card xa-probe" id="knowledge-search" aria-labelledby="knowledge-search-title">
+    <h2 id="knowledge-search-title" tabindex="-1">Проверка поиска</h2>
+    <p>Локальный поиск в текущем индексе по одному вопросу. В чате на выбор фрагментов также влияют история разговора и доступные инструменты.</p>
+    <p class="xa-muted xa-small" id="knowledge-query-hint">Вопрос до {{ query_limit }} знаков. В выдаче до {{ per_turn }} фрагментов, каждый до {{ fragment_size }} знаков.</p>
+
+    {% if search_field %}<p class="xa-note error" role="alert" id="knowledge-search-error">{{ search_error }}</p>{% endif %}
+    <form method="post" action="{{ path('xdep_rag_admin_knowledge', {_fragment: 'knowledge-search-result'}) }}" class="xa-probe-fields">
+        <input type="hidden" name="_token" value="{{ csrf_token('xdep_rag_admin') }}">
+        <div>
+            <label for="q">Вопрос</label>
+            <input type="search" id="q" name="q" value="{{ query }}" maxlength="{{ query_limit }}" required aria-describedby="knowledge-query-hint{% if search_field == 'q' %} knowledge-search-error{% endif %}"{% if search_field == 'q' %} aria-invalid="true" autofocus{% endif %}>
+        </div>
+        <div>
+            <label for="knowledge-search-source">Источник</label>
+            <select id="knowledge-search-source" name="search_source"{% if search_field == 'search_source' %} aria-describedby="knowledge-search-error" aria-invalid="true" autofocus{% endif %}>
+                <option value="">Весь индекс</option>
+                {% if search_source != '' and sources[search_source] is not defined %}<option selected disabled>Источник недоступен</option>{% endif %}
+                {% for key, source in sources %}<option value="{{ key }}"{% if search_source == key %} selected{% endif %}>{{ source.label }}</option>{% endfor %}
+            </select>
+        </div>
+        <button type="submit">Найти</button>
+    </form>
+
+    {% if search_submitted and not search_field %}
+        <div class="xa-probe-results">
+            {% if search_error %}
+                <p id="knowledge-search-result" tabindex="-1" autofocus role="alert" class="xa-note error">{{ search_error }}</p>
+            {% else %}
+                <h3 id="knowledge-search-result" tabindex="-1" autofocus>Найдено фрагментов {{ hits|length }}</h3>
+                {% set lookup = search_source == '' ? sources : { (search_source): sources[search_source] } %}
+                {% set needs_check = lookup|filter(source => not source.state or not source.state.indexed_at or source.state.words_changed or source.state.error) %}
+                {% if index_state_unavailable or needs_check or (search_source == '' and orphans) %}
+                    <p class="xa-note warn xa-small">Часть источников требует проверки. Выдача построена по текущим фрагментам. <a href="#xa-sources-title">Состояние индекса</a></p>
+                {% endif %}
+                {% if hits %}
+                    <ol class="xa-probe-hits">
+                    {% for hit in hits %}
+                        <li class="xa-probe-result">
+                            <h4>{{ hit.title }}</h4>
+                            <p class="xa-small xa-muted">{{ sources[hit.source].label ?? 'Отключённый источник' }}{% if hit_links[hit.ref] is defined %} · <a href="{{ hit_links[hit.ref] }}" target="_blank" rel="noopener">Открыть исходную запись в новой вкладке</a>{% endif %}</p>
+                            <div class="xa-pre">{{ hit.text }}</div>
+                            <details>
+                                <summary>Как найден фрагмент</summary>
+                                <dl class="xa-small">
+                                    <dt>Ключ</dt><dd><code>{{ hit.ref }}</code></dd>
+                                    <dt>Вес при ранжировании</dt><dd>{{ hit.score|number_format(3, ',', ' ') }}</dd>
+                                    {% if hit.matched %}<dt>Совпавшие основы слов</dt><dd>{{ hit.matched|join(', ') }}</dd>{% endif %}
+                                </dl>
+                            </details>
+                        </li>
+                    {% endfor %}
+                    </ol>
+                {% else %}
+                    <p class="xa-note">По этому вопросу фрагменты не найдены.</p>
+                {% endif %}
+            {% endif %}
+        </div>
+    {% endif %}
+</section>

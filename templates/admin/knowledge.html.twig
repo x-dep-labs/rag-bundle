@@ -1,0 +1,50 @@
+{% extends '@XDepAi/admin/layout.html.twig' %}
+
+{% block title %}База знаний · Настройки ИИ{% endblock %}
+
+{% block page_styles %}
+    .xa-knowledge-feedback ul { margin-block: var(--space-2); }
+    .xa-knowledge-sources > p { max-inline-size: 80ch; }
+    .xa-knowledge-source-time { white-space: normal; }
+    .xa-knowledge-source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .xa-knowledge-source-actions form { margin: 0; }
+    .xa-knowledge-source-actions a, .xa-knowledge-source-actions button, .xa-reindex-all summary, .xa-reindex-all button { min-block-size: 2.75rem; }
+    .xa-knowledge-source-actions a { display: inline-flex; align-items: center; }
+    .xa-reindex-all { margin-block-start: var(--space-4); border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
+    .xa-reindex-all summary { align-content: center; }
+    .xa-probe { container-type: inline-size; }
+    .xa-probe > p { max-inline-size: 76ch; }
+    .xa-probe-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 16rem) auto; align-items: end; gap: var(--space-3); margin-block: var(--space-3) var(--space-5); }
+    .xa-probe-fields :is(input, select, button), .xa-probe-result summary { min-block-size: 2.75rem; }
+    .xa-probe-fields label { margin-block-start: 0; }
+    .xa-probe-results { margin-block-start: var(--space-4); }
+    .xa-probe-hits { padding-inline-start: var(--space-5); }
+    .xa-probe-hits li { padding-block: var(--space-4); border-block-end: 1px solid var(--line); }
+    .xa-probe-hits li:last-child { border-block-end: 0; }
+    .xa-probe-result h4 { margin-block: 0 var(--space-1); }
+    .xa-probe-result .xa-pre { max-inline-size: 80ch; margin-block-start: var(--space-3); }
+    .xa-probe-result details { max-inline-size: 80ch; }
+    .xa-probe-result summary { align-content: center; }
+    .xa-probe-result dd { overflow-wrap: anywhere; }
+    @container (max-width: 38rem) {
+        .xa-probe-fields { grid-template-columns: minmax(0, 1fr); }
+        .xa-probe-fields button { justify-self: start; }
+    }
+    .xa-knowledge-source-note { display: block; margin-block-start: var(--space-1); font-weight: 400; }
+{% endblock %}
+
+{% block content %}
+<header class="xa-page-header">
+    <h1>База знаний</h1>
+    <p class="xa-lead">Проверьте состояние источников и то, что ИИ находит по вопросу.</p>
+    <nav class="xa-section-nav xa-small" aria-label="Разделы базы знаний">
+        <a href="{{ path('xdep_rag_admin_knowledge') }}" aria-current="page">Источники и поиск</a>
+        <a href="{{ path('xdep_rag_admin_gaps') }}">Вопросы без ответа</a>
+    </nav>
+    <p class="xa-small"><a href="#knowledge-search-title">Перейти к проверке поиска</a></p>
+</header>
+
+{% include '@XDepRag/admin/_sources.html.twig' %}
+
+{% include '@XDepRag/admin/_search.html.twig' %}
+{% endblock %}

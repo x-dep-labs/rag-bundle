@@ -1,0 +1,121 @@
+{% set outdated = sources|filter(source => source.state and source.state.words_changed) %}
+{% set source_links = xdep_rag_source_links|default({}) %}
+{% set source_notes = xdep_rag_source_notes|default({}) %}
+<section class="xa-card xa-knowledge-sources" id="knowledge-sources" aria-labelledby="xa-sources-title">
+    <h2 id="xa-sources-title" tabindex="-1">Источники и индекс</h2>
+
+    {% if index_report %}
+        <div class="xa-flash xa-knowledge-feedback {{ index_report.failed ? 'error' : 'ok' }}" role="{{ index_report.failed ? 'alert' : 'status' }}" id="knowledge-index-feedback" tabindex="-1" autofocus>
+            <strong>{{ index_report.failed ? 'Некоторые действия не завершились' : (index_report.rows ? 'Индекс пересобран' : 'Проверка отключённых источников завершена') }}</strong>
+            {% if index_report.rows %}
+                <ul>
+                    {% for row in index_report.rows %}
+                        <li><a href="#knowledge-source-{{ row.key }}">{{ row.label }}</a>
+                            {% if row.ok %} · записей {{ row.records }}, фрагментов {{ row.fragments }}
+                            {% else %} · не удалось собрать{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% if index_report.cleanup_failed %}
+                <p>Не удалось убрать отключённые источники. Подробности в журнале приложения.</p>
+            {% elseif index_report.cleanup is not null and (index_report.cleanup or not index_report.rows) %}
+                <p>{{ index_report.cleanup ? 'Удалено отключённых источников ' ~ index_report.cleanup ~ '.' : 'Отключённых источников не найдено.' }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if index_state_unavailable %}
+        <p class="xa-note warn" role="status">Состояние индекса прочитать не удалось. Обновите страницу.</p>
+    {% elseif outdated %}
+        <p class="xa-note warn">Правила индексации изменились для источников {{ outdated|map(source => source.label)|join(', ') }}. Пересоберите отмеченные источники, чтобы поиск использовал новые правила.</p>
+    {% endif %}
+    {% if orphans %}
+        <p class="xa-note warn">В индексе остались отключённые источники <code>{{ orphans|join(', ') }}</code>. Пока они не удалены, их фрагменты могут попадать в выдачу.</p>
+    {% endif %}
+
+    {% if sources %}
+        <p class="xa-small xa-muted">Числа показывают результат последней успешной сборки. Сроки действия записей проверяются отдельно при поиске.</p>
+        <div class="xa-scroll xa-records-scroll" role="region" aria-labelledby="xa-sources-title" tabindex="0">
+            <table class="xa-records" role="table">
+                <thead role="rowgroup"><tr role="row">
+                    <th role="columnheader" scope="col">Источник</th>
+                    <th role="columnheader" scope="col" class="num">Записей</th>
+                    <th role="columnheader" scope="col" class="num">Фрагментов</th>
+                    <th role="columnheader" scope="col">Последняя сборка</th>
+                    <th role="columnheader" scope="col">Состояние</th>
+                    <th role="columnheader" scope="col">Действия</th>
+                </tr></thead>
+                <tbody role="rowgroup">
+                {% for key, source in sources %}
+                    {% set indexed = source.state and source.state.indexed_at %}
+                    {% set link = source_links[key] ?? null %}
+                    <tr role="row" id="knowledge-source-{{ key }}" tabindex="-1">
+                        <th class="xa-record-wide" role="rowheader" scope="row">
+                            <span class="xa-knowledge-source-name">{{ source.label }} <code class="xa-muted xa-small">{{ key }}</code></span>
+                            {% if source_notes[key] is defined %}<span class="xa-knowledge-source-note xa-small xa-muted">{{ source_notes[key] }}</span>{% endif %}
+                        </th>
+                        <td role="cell" class="num"><span class="xa-record-label" aria-hidden="true" hidden>Записей</span>{{ indexed ? source.state.records : '—' }}</td>
+                        <td role="cell" class="num"><span class="xa-record-label" aria-hidden="true" hidden>Фрагментов</span>{{ indexed ? source.state.fragments : '—' }}</td>
+                        <td role="cell" class="xa-small xa-knowledge-source-time">
+                            <span class="xa-record-label" aria-hidden="true" hidden>Последняя сборка</span>
+                            {% if indexed %}<time datetime="{{ source.state.indexed_at|date('c') }}">{{ source.state.indexed_at|date('d.m.Y H:i T') }}</time>{% else %}—{% endif %}
+                        </td>
+                        <td role="cell">
+                            <span class="xa-record-label" aria-hidden="true" hidden>Состояние</span>
+                            {% if index_state_unavailable %}
+                                <span class="xa-badge wait">Нет данных</span>
+                            {% elseif source.state and source.state.error %}
+                                <span class="xa-badge off">Сбой сборки</span>
+                                {% if source.state.failed_at %}<div class="xa-muted xa-small"><time datetime="{{ source.state.failed_at|date('c') }}">{{ source.state.failed_at|date('d.m.Y H:i T') }}</time></div>{% endif %}
+                                <div class="xa-small">{{ indexed ? 'Действуют прежние фрагменты.' : 'Успешной сборки ещё не было.' }}</div>
+                            {% elseif not indexed %}
+                                <span class="xa-badge wait">Ещё не собран</span>
+                            {% elseif source.state.words_changed %}
+                                <span class="xa-badge wait">Правила изменились</span>
+                                {% if source.state.fragments == 0 %}<div class="xa-small xa-muted">Фрагментов нет</div>{% endif %}
+                            {% elseif source.state.fragments == 0 %}
+                                <span class="xa-badge on">Собран</span><div class="xa-small xa-muted">Фрагментов нет</div>
+                            {% else %}
+                                <span class="xa-badge on">Собран</span>
+                            {% endif %}
+                        </td>
+                        <td class="xa-record-wide" role="cell">
+                            <div class="xa-knowledge-source-actions">
+                                {% if link %}<a aria-label="Открыть записи источника {{ source.label }}" href="{{ path(link.route, link.parameters ?? {}) }}">Открыть записи</a>{% endif %}
+                                <form method="post" action="{{ path('xdep_rag_admin_reindex') }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('xdep_rag_admin') }}">
+                                    <input type="hidden" name="source" value="{{ key }}">
+                                    <button type="submit" class="quiet" aria-label="Пересобрать источник {{ source.label }}">Пересобрать</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="xa-muted xa-small">Записи источников, подключённых к редактору, индексируются при сохранении. После обновления извне может понадобиться ручная пересборка.</p>
+    {% else %}
+        <p class="xa-note">Подключённых источников нет. Источники задаются в конфигурации проекта.</p>
+    {% endif %}
+
+    {% if sources or orphans %}
+        <details class="xa-reindex-all">
+            <summary>{{ sources ? 'Общая пересборка и очистка' : 'Очистка отключённых источников' }}</summary>
+            <p>{{ sources ? 'Соберёт фрагменты всех подключённых источников и удалит фрагменты отключённых.' : 'Удалит из индекса фрагменты отключённых источников.' }} Исходные записи в проекте сохранятся.</p>
+            <form method="post" action="{{ path('xdep_rag_admin_reindex') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('xdep_rag_admin') }}">
+                <button type="submit" class="quiet">{{ sources ? 'Пересобрать всё' : 'Убрать отключённые источники' }}</button>
+            </form>
+        </details>
+    {% endif %}
+    {% if refused %}
+        <details class="xa-reindex-all">
+            <summary>Источники, которые не удалось подключить</summary>
+            <ul>
+                {% for class, reason in refused %}<li><code>{{ class }}</code> · {{ reason }}</li>{% endfor %}
+            </ul>
+        </details>
+    {% endif %}
+</section>

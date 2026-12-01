@@ -1,0 +1,59 @@
+final class XDep\RagBundle\XDepRagBundle extends Symfony\Component\HttpKernel\Bundle\AbstractBundle
+    function configure(Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator $definition): void
+    function loadExtension(array $config, Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator $container, Symfony\Component\DependencyInjection\ContainerBuilder $builder): void
+    function prependExtension(Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator $container, Symfony\Component\DependencyInjection\ContainerBuilder $builder): void
+final readonly class XDep\RagBundle\Attribute\Field
+    const TITLE = "title"
+    const TEXT = "text"
+    const URL = "url"
+    const VALID_FROM = "valid_from"
+    const VALID_UNTIL = "valid_until"
+    const PUBLISHED = "published"
+    readonly string $role
+    readonly ?string $label
+    function __construct(string $role = "text", ?string $label = null)
+final readonly class XDep\RagBundle\Attribute\Knowledge
+    readonly string $key
+    readonly string $label
+    function __construct(string $key, string $label)
+final readonly class XDep\RagBundle\Attribute\Personal
+final class XDep\RagBundle\Index\Index
+    function rebuild(XDep\RagBundle\Source\KnowledgeSource $source): array
+final readonly class XDep\RagBundle\Search\Hit
+    readonly string $ref
+    readonly string $source
+    readonly string $recordId
+    readonly string $title
+    readonly string $text
+    readonly ?string $url
+    readonly float $score
+    readonly array $matched
+    function __construct(string $ref, string $source, string $recordId, string $title, string $text, ?string $url, float $score, array $matched)
+final class XDep\RagBundle\Search\Search
+    function find(string $text, array $previous = [], int $limit = 4, ?array $sources = null): array
+interface XDep\RagBundle\Source\KnowledgeSource
+    function key(): string
+    function label(): string
+    function records(): iterable
+final readonly class XDep\RagBundle\Source\Record
+    readonly string $id
+    readonly string $title
+    readonly string $text
+    readonly ?string $url
+    readonly ?DateTimeImmutable $validFrom
+    readonly ?DateTimeImmutable $validUntil
+    function __construct(string $id, string $title, string $text, ?string $url = null, ?DateTimeImmutable $validFrom = null, ?DateTimeImmutable $validUntil = null)
+interface XDep\RagBundle\Source\WatchesEntities implements XDep\RagBundle\Source\KnowledgeSource
+    function watchedEntities(): array
+interface XDep\RagBundle\Text\WordForms
+    function of(string $text): array
+
+# Конфигурация xdep_rag
+xdep_rag: ArrayNode
+xdep_rag.fragment_size: IntegerNode (default 600)
+xdep_rag.fragments_per_turn: IntegerNode (default 4)
+xdep_rag.synonyms: PrototypedArrayNode
+xdep_rag.synonyms.: PrototypedArrayNode
+xdep_rag.synonyms..: ScalarNode
+xdep_rag.gaps: ArrayNode
+xdep_rag.gaps.retention_days: IntegerNode (default 90)

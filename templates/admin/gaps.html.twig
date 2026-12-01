@@ -1,0 +1,183 @@
+{% extends '@XDepAi/admin/layout.html.twig' %}
+
+{% block title %}Вопросы без ответа · Настройки ИИ{% endblock %}
+
+{% block page_styles %}
+    .xa-gap-grid { margin-block: var(--space-3) var(--space-4); }
+    .xa-gap-grid input, .xa-gap-grid select, .xa-gap-grid button, .xa-gap-actions a, .xa-gap-actions button, .xa-gap-retention summary { min-block-size: 2.75rem; }
+    .xa-gap-table col:first-child { inline-size: 35%; }
+    .xa-gap-table col:nth-child(2) { inline-size: 10%; }
+    .xa-gap-table col:nth-child(3) { inline-size: 16%; }
+    .xa-gap-table col:nth-child(4) { inline-size: 24%; }
+    .xa-gap-table col:nth-child(5) { inline-size: 15%; }
+    .xa-gap-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+    .xa-gap-actions a { display: inline-flex; align-items: center; }
+    .xa-gap-actions form { margin: 0; }
+    .xa-gap-retention { margin-block-start: var(--space-4); border-block-start: 1px solid var(--line); padding-block-start: var(--space-2); }
+    .xa-gap-retention summary { align-content: center; }
+    .xa-gap-examples { list-style: none; padding: 0; margin: 0; }
+    .xa-gap-examples li { padding-block: var(--space-4); border-block-start: 1px solid var(--line); margin: 0; }
+    .xa-gap-examples li:first-child { border: 0; }
+    .xa-gap-examples p { max-inline-size: 80ch; }
+    .xa-gap-date > span { white-space: nowrap; }
+    @media (max-width: 36rem) {
+        .xa-gap-grid .xa-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .xa-gap-reason-field { grid-column: 1 / -1; }
+    }
+{% endblock %}
+
+{% block content %}
+<header class="xa-page-header">
+    <h1>Вопросы без ответа</h1>
+    <p class="xa-lead">Ходы без ответа по существу из-за отсутствия сведений, противоречий или ошибок в ответе модели.</p>
+    <nav class="xa-section-nav xa-small" aria-label="Разделы базы знаний">
+        <a href="{{ path('xdep_rag_admin_knowledge') }}">Источники и поиск</a>
+        <a href="{{ path('xdep_rag_admin_gaps') }}" aria-current="page">Вопросы без ответа</a>
+    </nav>
+</header>
+
+{% set skills = menu.skills %}
+{% set filter_key = filter.skill ?? '' %}
+{% set page = filter.page ?? 1 %}
+{% set group = filter.group ?? '' %}
+{% set query = {days: days} %}
+{% if filter_key != '' %}{% set query = query|merge({skill: filter_key}) %}{% endif %}
+{% if filter.reason is defined %}{% set query = query|merge({reason: filter.reason}) %}{% endif %}
+{% set snapshot = report.through is defined and report.through ? query|merge({through: report.through}) : query %}
+{% if page > 1 %}{% set snapshot = snapshot|merge({page: page}) %}{% endif %}
+
+<section class="xa-card" aria-labelledby="xa-gaps-filters-title">
+    <h2 id="xa-gaps-filters-title">Фильтры</h2>
+    <search aria-labelledby="xa-gaps-filters-title">
+        <form method="get" action="{{ path('xdep_rag_admin_gaps', {_fragment: 'xa-gaps-result-title'}) }}" class="xa-gap-grid">
+            <div class="xa-fields">
+                <div>
+                    <label for="days">За сколько дней</label>
+                    <select id="days" name="days">
+                        {% for option in options %}<option value="{{ option }}"{% if option == days %} selected{% endif %}>{{ option }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="gap-skill">Навык</label>
+                    <select id="gap-skill" name="skill">
+                        <option value="">Все навыки</option>
+                        {% if filter_key != '' and skills[filter_key] is not defined %}<option value="{{ filter_key }}" selected>Архивный навык</option>{% endif %}
+                        {% for key, skill in skills %}<option value="{{ key }}"{% if filter_key == key %} selected{% endif %}>{{ skill.title }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="xa-gap-reason-field">
+                    <label for="gap-reason">Причина</label>
+                    <select id="gap-reason" name="reason">
+                        <option value="">Все причины</option>
+                        {% for code in reasons %}<option value="{{ code }}"{% if (filter.reason ?? '') == code %} selected{% endif %}>{{ code|xdep_ai_label }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="xa-row xa-gap-actions">
+                <button type="submit" class="quiet">Показать</button>
+                {% if days != min(30, retention_days) or query|length > 1 or page > 1 or filter.through is defined %}<a href="{{ path('xdep_rag_admin_gaps', {_fragment: 'xa-gaps-result-title'}) }}">Сбросить фильтры</a>{% endif %}
+            </div>
+        </form>
+    </search>
+</section>
+
+<section class="xa-card" aria-labelledby="xa-gaps-result-title">
+    <h2 id="xa-gaps-result-title" tabindex="-1">Вопросы за период</h2>
+    {% if report is null %}
+        <p class="xa-note warn" role="status">Не удалось прочитать отчёт. Обновите страницу.</p>
+    {% elseif report.rows is empty %}
+        <p class="xa-note">{{ page > 1 ? 'На этой странице нет записей.' : 'За этот период по выбранным фильтрам вопросов без ответа нет.' }}</p>
+    {% else %}
+        <p>Случаев за период {{ report.cases }}. Групп {{ report.groups }}. Вопросы объединены по набору слов с учётом словоформ и синонимов. Формулировки и причины в группе могут различаться.</p>
+        <div class="xa-scroll xa-records-scroll" role="region" aria-labelledby="xa-gaps-result-title" tabindex="0">
+            <table class="xa-records xa-gap-table" role="table">
+                <colgroup><col><col><col><col><col></colgroup>
+                <thead role="rowgroup"><tr role="row">
+                    <th role="columnheader" scope="col">Последний вопрос группы</th>
+                    <th role="columnheader" scope="col" class="num">Случаев</th>
+                    <th role="columnheader" scope="col">Последний раз</th>
+                    <th role="columnheader" scope="col">Причина в последнем случае</th>
+                    <th role="columnheader" scope="col">Примеры</th>
+                </tr></thead>
+                <tbody role="rowgroup">
+                    {% for row in report.rows %}
+                        <tr role="row">
+                            <th class="xa-record-wide" role="rowheader" scope="row">{{ row.question|length > 150 ? row.question|slice(0, 150) ~ '…' : row.question }}</th>
+                            <td class="num" role="cell"><span class="xa-record-label" aria-hidden="true" hidden>Случаев</span>{{ row.times }}</td>
+                            <td class="xa-small" role="cell">
+                                <span class="xa-record-label" aria-hidden="true" hidden>Последний раз</span>
+                                <time class="xa-gap-date" datetime="{{ row.last_at|date('c') }}"><span>{{ row.last_at|date('d.m.Y') }}</span> <span>{{ row.last_at|date('H:i T') }}</span></time>
+                            </td>
+                            <td role="cell" class="xa-record-wide"><span class="xa-record-label" aria-hidden="true" hidden>Причина в последнем случае</span>{{ row.reason|xdep_ai_label }}
+                                <div class="xa-muted xa-small">{{ skills[row.skill].title ?? 'Архивный навык' }}</div>
+                            </td>
+                            <td role="cell" class="xa-record-wide">
+                                <div class="xa-gap-actions"><a href="{{ path('xdep_rag_admin_gaps', snapshot|merge({group: row.signature, _fragment: 'gap-examples-title'})) }}"{% if group == row.signature %} aria-current="location"{% endif %}>Примеры<span class="xa-visually-hidden"> для вопроса {{ row.question|slice(0, 150) }}</span></a></div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+    {% if report is not null and (page > 1 or report.more or filter.through is defined) %}
+        <nav class="xa-pager xa-gap-actions xa-small" aria-label="Страницы отчёта">
+            {% if page > 1 %}<a rel="prev" href="{{ path('xdep_rag_admin_gaps', snapshot|merge({page: page - 1, _fragment: 'xa-gaps-result-title'})) }}">Назад</a>{% endif %}
+            <span aria-current="page">Страница {{ page }}</span>
+            {% if report.more and page < 100000 %}<a rel="next" href="{{ path('xdep_rag_admin_gaps', snapshot|merge({page: page + 1, _fragment: 'xa-gaps-result-title'})) }}">Дальше</a>{% endif %}
+            {% if filter.through is defined or page > 1 %}<a href="{{ path('xdep_rag_admin_gaps', query|merge({_fragment: 'xa-gaps-result-title'})) }}">Обновить отчёт</a>{% endif %}
+        </nav>
+    {% endif %}
+</section>
+
+{% if report is not null and group %}
+    <section class="xa-card" aria-labelledby="gap-examples-title">
+        <h2 id="gap-examples-title" tabindex="-1">Примеры группы</h2>
+        {% if report.examples %}
+            <p>Показано {{ report.examples|length }} из {{ report.example_count }} случаев. Сначала последние.</p>
+            <ol class="xa-gap-examples" role="list">
+                {% for example in report.examples %}
+                    <li>
+                        <p><strong>{{ example.question }}</strong></p>
+                        <p class="xa-muted xa-small">
+                            <time datetime="{{ example.created_at|date('c') }}">{{ example.created_at|date('d.m.Y H:i T') }}</time> · {{ skills[example.skill].title ?? 'Архивный навык' }} · {{ example.reason|xdep_ai_label }}
+                        </p>
+                        <p class="xa-small">Найдено фрагментов в том ходе {{ example.found }}.{% if example.nearest %} Первый фрагмент <q>{{ example.nearest }}</q>.{% endif %}</p>
+                        <div class="xa-gap-actions xa-small">
+                            <a href="{{ path('xdep_ai_admin_turn', {turnId: example.turn_id, gap_return: snapshot|merge({group: group})}) }}">Разбор хода</a>
+                            <form method="post" action="{{ path('xdep_rag_admin_knowledge', {_fragment: 'knowledge-search-result'}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('xdep_rag_admin') }}">
+                                <input type="hidden" name="q" value="{{ example.question|slice(0, query_limit) }}">
+                                <button class="quiet" type="submit">{{ example.question|length > query_limit ? 'Проверить первые ' ~ query_limit ~ ' знаков' : 'Проверить в текущем индексе' }}</button>
+                            </form>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="xa-note">У этой группы нет случаев по выбранным условиям.</p>
+        {% endif %}
+        <div class="xa-gap-actions"><a href="#xa-gaps-result-title">К списку групп</a></div>
+    </section>
+{% endif %}
+
+<section class="xa-card" aria-labelledby="gap-retention-title">
+    <h2 id="gap-retention-title">Срок хранения</h2>
+    {% if cleanup_result %}
+        <p id="gap-cleanup-result" class="xa-flash {{ cleanup_result.count is null ? 'error' : 'ok' }}" role="{{ cleanup_result.count is null ? 'alert' : 'status' }}" tabindex="-1" autofocus>
+            {{ cleanup_result.count is null ? 'Не удалось подтвердить очистку. Обновите страницу и повторите попытку.' : 'Просроченных записей удалено ' ~ cleanup_result.count ~ '.' }}
+        </p>
+    {% endif %}
+    <p>Максимальный период отчёта в днях {{ retention_days }}. Просроченные записи удаляются при регистрации нового случая или вручную.</p>
+    {% if report.expired is defined and report.expired %}
+        <details class="xa-gap-retention">
+            <summary>Просроченных записей {{ report.expired }}</summary>
+            <p>Действие удалит записи старше {{ retention_days }} дней.</p>
+            <form method="post" action="{{ path('xdep_rag_admin_gaps_cleanup', snapshot|merge(group ? {group: group} : {})) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('xdep_rag_admin') }}">
+                <button type="submit" class="danger">Удалить просроченные записи</button>
+            </form>
+        </details>
+    {% endif %}
+</section>
+{% endblock %}
