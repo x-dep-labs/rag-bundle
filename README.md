@@ -72,6 +72,7 @@ The full step-by-step guide is [docs/install.md](docs/install.md).
 
 | Document | Contents |
 | --- | --- |
+| [docs/development.md](docs/development.md) | Bundle and application responsibilities, source lifecycle and search compatibility |
 | [docs/install.md](docs/install.md) | Installation from an empty Symfony project to the knowledge page |
 | [docs/sources.md](docs/sources.md) | Sources: attributes, field roles, validity, `WatchesEntities`, `KnowledgeSource`, bulk loading, length rules, tools, `WordForms` |
 | [docs/operations.md](docs/operations.md) | Operations: rebuilds, states, deployment, limits, configuration, synonyms, data retention, removal |
